@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROMPT WARS — The Broken App Doctor</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Bricolage+Grotesque:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #060609;
+  --surface: #0d0d14;
+  --card: #12121c;
+  --card2: #1a1a28;
+  --border: #252535;
+  --border2: #2f2f48;
+  --accent: #ff3d00;
+  --accent-glow: rgba(255,61,0,0.2);
+  --cyan: #00f0ff;
+  --cyan-glow: rgba(0,240,255,0.15);
+  --gold: #ffb800;
+  --green: #00e676;
+  --red: #ff1744;
+  --purple: #b45dff;
+  --text: #eaeaf8;
+  --text2: #9898b8;
+  --text3: #52526a;
+  --mono: 'JetBrains Mono', monospace;
+  --display: 'Syne', sans-serif;
+  --body: 'Bricolage Grotesque', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--body);
+  min-height: 100vh;
+  overflow-x: hidden;
+  cursor: default;
+}
+
+/* === NOISE TEXTURE OVERLAY === */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.35;
+}
+
+/* === GRID BG === */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,240,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,240,255,0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* === GLOW ORBS === */
+.orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(120px);
+  pointer-events: none;
+  z-index: 0;
+}
+.orb-1 { width: 400px; height: 400px; background: rgba(255,61,0,0.08); top: -100px; right: -100px; }
+.orb-2 { width: 500px; height: 500px; background: rgba(0,240,255,0.06); bottom: -150px; left: -150px; }
+.orb-3 { width: 300px; height: 300px; background: rgba(180,93,255,0.07); top: 40%; left: 30%; }
+
+/* === LAYOUT === */
+.wrap {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 0 20px;
+  position: relative;
+  z-index: 1;
+}
+
+/* ========================
+   SCREENS / VIEWS
+======================== */
+.screen { display: none; }
+.screen.active { display: block; animation: fadeUp 0.45s ease both; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ========================
+   HEADER
+======================== */
+.site-header {
+  padding: 22px 0 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.logo {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.4rem;
+  letter-spacing: -0.04em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.logo-icon { font-size: 1.1rem; }
+.logo em { font-style: normal; color: var(--accent); }
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  padding: 4px 10px;
+  border-radius: 100px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pill-live { background: rgba(255,61,0,0.15); color: var(--accent); border: 1px solid rgba(255,61,0,0.3); animation: blink 1.8s infinite; }
+.pill-round { background: rgba(0,240,255,0.1); color: var(--cyan); border: 1px solid rgba(0,240,255,0.25); }
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+.player-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 5px 12px;
+  border-radius: 100px;
+  color: var(--text2);
+}
+.player-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+/* ========================
+   LANDING SCREEN
+======================== */
+.landing {
+  padding: 60px 0 40px;
+  text-align: center;
+}
+
+.landing-eyebrow {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.landing-eyebrow::before,
+.landing-eyebrow::after {
+  content: '';
+  width: 40px;
+  height: 1px;
+  background: var(--accent);
+  opacity: 0.4;
+}
+
+.landing h1 {
+  font-family: var(--display);
+  font-size: clamp(2.8rem, 8vw, 5.5rem);
+  font-weight: 800;
+  line-height: 1.0;
+  letter-spacing: -0.05em;
+  margin-bottom: 20px;
+}
+.landing h1 .line2 { color: var(--accent); display: block; }
+
+.landing p {
+  color: var(--text2);
+  font-size: 1.05rem;
+  max-width: 480px;
+  margin: 0 auto 40px;
+  line-height: 1.65;
+}
+
+/* Name input block */
+.name-block {
+  max-width: 420px;
+  margin: 0 auto 40px;
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: 12px;
+  padding: 24px;
+  text-align: left;
+}
+.name-block label {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text3);
+  display: block;
+  margin-bottom: 8px;
+}
+.name-input {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 1rem;
+  padding: 11px 14px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.name-input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px var(--cyan-glow);
+}
+.name-input::placeholder { color: var(--text3); }
+
+/* How to play */
+.how-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  max-width: 760px;
+  margin: 0 auto 44px;
+  text-align: left;
+}
+.how-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+}
+.how-num {
+  font-family: var(--display);
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--border2);
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.how-card h4 { font-size: 0.85rem; font-weight: 700; margin-bottom: 5px; }
+.how-card p { font-size: 0.78rem; color: var(--text2); line-height: 1.5; }
+
+/* Buttons */
+.btn-xl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 36px;
+  background: var(--accent);
+  color: white;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1rem;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  letter-spacing: -0.01em;
+  transition: all 0.2s;
+  box-shadow: 0 0 30px rgba(255,61,0,0.25);
+}
+.btn-xl:hover { background: #ff5520; transform: translateY(-2px); box-shadow: 0 8px 30px rgba(255,61,0,0.35); }
+.btn-xl:active { transform: translateY(0); }
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 22px;
+  background: var(--accent);
+  color: white;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 0.85rem;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.btn-primary:hover { background: #ff5520; transform: translateY(-1px); }
+.btn-primary:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  background: transparent;
+  color: var(--text2);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  letter-spacing: 0.06em;
+  transition: all 0.18s;
+}
+.btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+
+.btn-cyan {
+  padding: 10px 22px;
+  background: var(--cyan);
+  color: #000;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 0.85rem;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.btn-cyan:hover { background: #33f5ff; transform: translateY(-1px); }
+
+/* ========================
+   GAME SCREEN
+======================== */
+.game-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 0 14px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.round-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.round-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--border2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--text3);
+  transition: all 0.3s;
+}
+.round-dot.done { background: var(--green); border-color: var(--green); color: #000; }
+.round-dot.active { background: var(--accent); border-color: var(--accent); color: white; box-shadow: 0 0 12px rgba(255,61,0,0.4); }
+
+.timer-display {
+  font-family: var(--mono);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--cyan);
+  letter-spacing: -0.02em;
+  transition: color 0.3s;
+}
+.timer-display.warn { color: var(--gold); }
+.timer-display.urgent { color: var(--red); animation: shake 0.3s infinite; }
+@keyframes shake {
+  0%,100%{transform:translateX(0)}
+  25%{transform:translateX(-2px)}
+  75%{transform:translateX(2px)}
+}
+
+.total-score-display {
+  text-align: right;
+}
+.total-score-display .val {
+  font-family: var(--display);
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--cyan);
+  line-height: 1;
+}
+.total-score-display .lbl {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--text3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Challenge header */
+.challenge-header {
+  padding: 20px 0 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.challenge-title { font-family: var(--display); font-size: 1.3rem; font-weight: 700; letter-spacing: -0.03em; }
+.challenge-meta { font-size: 0.8rem; color: var(--text2); margin-top: 4px; }
+
+.diff-badge {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  padding: 4px 10px;
+  border-radius: 4px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+.diff-easy { background: rgba(0,230,118,0.12); color: var(--green); border: 1px solid rgba(0,230,118,0.3); }
+.diff-medium { background: rgba(255,184,0,0.12); color: var(--gold); border: 1px solid rgba(255,184,0,0.3); }
+.diff-hard { background: rgba(255,23,68,0.12); color: var(--red); border: 1px solid rgba(255,23,68,0.3); }
+
+/* Arena grid */
+.arena {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+@media (max-width: 720px) { .arena { grid-template-columns: 1fr; } }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.panel-hd {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.panel-hd-title {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text3);
+}
+.bug-pill {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--red);
+  background: rgba(255,23,68,0.1);
+  border: 1px solid rgba(255,23,68,0.25);
+  padding: 2px 8px;
+  border-radius: 3px;
+}
+
+/* Broken app area */
+.broken-app-area { padding: 16px; }
+
+/* Code area */
+.code-area {
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  line-height: 1.75;
+  color: #9898c0;
+  max-height: 300px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+.code-area::-webkit-scrollbar { width: 3px; }
+.code-area::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+.ck { color: var(--cyan); }
+.cs { color: var(--gold); }
+.cb { color: var(--red); background: rgba(255,23,68,0.08); padding: 0 2px; border-radius: 2px; }
+.cc { color: #3d3d5c; }
+
+/* Tab nav */
+.tab-nav { display: flex; gap: 2px; }
+.tab-btn {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--text3);
+  border: none;
+  background: transparent;
+  transition: all 0.15s;
+}
+.tab-btn.active { background: rgba(0,240,255,0.1); color: var(--cyan); }
+.tab-btn:hover:not(.active) { color: var(--text); }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+/* Bug tags */
+.bug-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.bug-tag {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  padding: 3px 7px;
+  border-radius: 3px;
+  background: rgba(255,23,68,0.1);
+  color: var(--red);
+  border: 1px solid rgba(255,23,68,0.2);
+}
+
+/* Cart styles */
+.cart-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 7px;
+  background: var(--surface);
+}
+.ci-name { flex: 1; font-size: 0.82rem; }
+.ci-qty {
+  background: transparent;
+  border: 1px solid var(--border2);
+  color: var(--text);
+  width: 38px;
+  text-align: center;
+  padding: 3px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+}
+.ci-price {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--cyan);
+  min-width: 58px;
+  text-align: right;
+}
+.cart-total-bar {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(255,61,0,0.05);
+}
+.ct-label { font-size: 0.82rem; font-weight: 700; }
+.ct-val { font-family: var(--mono); font-size: 0.95rem; color: var(--red); }
+.checkout-link {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px;
+  background: var(--accent);
+  color: white;
+  text-align: center;
+  border-radius: 5px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Login form styles */
+.login-form {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+.form-group { margin-bottom: 10px; }
+.form-group label { font-family: var(--mono); font-size: 0.65rem; color: var(--text3); display: block; margin-bottom: 5px; letter-spacing: 0.08em; text-transform: uppercase; }
+.form-input {
+  width: 100%;
+  background: var(--card2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  padding: 8px 10px;
+  outline: none;
+}
+.form-submit {
+  width: 100%;
+  padding: 9px;
+  background: var(--purple);
+  border: none;
+  border-radius: 5px;
+  color: white;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.form-error { font-family: var(--mono); font-size: 0.7rem; color: var(--red); margin-top: 6px; display: none; }
+
+/* Dashboard widget */
+.dash-widget {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+}
+.dash-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(37,37,53,0.6);
+  font-size: 0.78rem;
+}
+.dash-row:last-child { border-bottom: none; }
+.dash-val { font-family: var(--mono); font-size: 0.75rem; color: var(--red); }
+
+/* === PROMPT SECTION === */
+.prompt-section {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.prompt-body { padding: 16px; }
+.prompt-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.prompt-hint-text { font-size: 0.78rem; color: var(--text2); }
+.wc-display {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--text3);
+  transition: color 0.2s;
+}
+.wc-display.warn { color: var(--gold); }
+.wc-display.over { color: var(--red); }
+
+textarea.prompt-ta {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  padding: 12px 14px;
+  resize: none;
+  line-height: 1.65;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  height: 100px;
+}
+textarea.prompt-ta:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px var(--cyan-glow);
+}
+textarea.prompt-ta::placeholder { color: var(--text3); }
+
+.prompt-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.hint-output {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--gold);
+  margin-left: auto;
+  max-width: 300px;
+}
+
+/* === LOADING === */
+.loading-bar {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+  color: var(--text2);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+.loading-bar.show { display: flex; animation: fadeUp 0.3s ease both; }
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.65s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* === RESULT === */
+.result-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 14px;
+  display: none;
+}
+.result-panel.show { display: block; animation: fadeUp 0.4s ease both; }
+.result-body { padding: 20px; }
+
+.score-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.big-score {
+  font-family: var(--display);
+  font-size: 4rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--cyan);
+}
+.big-score sub { font-size: 1.2rem; color: var(--text3); font-weight: 400; }
+
+.score-bd { flex: 1; min-width: 200px; }
+.bd-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(37,37,53,0.5);
+  font-size: 0.78rem;
+}
+.bd-row:last-child { border-bottom: none; }
+.bd-pts { font-family: var(--mono); font-size: 0.72rem; color: var(--green); }
+.bd-pts.neg { color: var(--red); }
+
+.verdict-box {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 7px;
+  padding: 14px;
+  font-size: 0.8rem;
+  line-height: 1.65;
+}
+.verdict-box strong {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  display: block;
+  margin-bottom: 7px;
+}
+
+.result-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+
+/* === LEADERBOARD PANEL === */
+.lb-section {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 30px;
+}
+.lb-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+.lb-tab {
+  padding: 10px 18px;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: var(--text3);
+  border: none;
+  background: transparent;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s;
+  margin-bottom: -1px;
+}
+.lb-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+.lb-tab-pane { display: none; }
+.lb-tab-pane.active { display: block; }
+
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(37,37,53,0.5);
+  transition: background 0.12s;
+}
+.lb-row:hover { background: rgba(255,255,255,0.015); }
+.lb-row:last-child { border-bottom: none; }
+.lb-rank {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--text3);
+  width: 22px;
+  flex-shrink: 0;
+}
+.lb-rank.gold { color: var(--gold); }
+.lb-rank.silver { color: #c0c0d0; }
+.lb-rank.bronze { color: #cd7f32; }
+.lb-name { flex: 1.2; font-weight: 600; font-size: 0.82rem; }
+.lb-excerpt { flex: 2; font-family: var(--mono); font-size: 0.62rem; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-score { font-family: var(--display); font-weight: 800; font-size: 0.95rem; color: var(--cyan); width: 45px; text-align: right; flex-shrink: 0; }
+.lb-grade { font-family: var(--mono); font-size: 0.7rem; width: 24px; text-align: center; flex-shrink: 0; }
+
+.lb-empty {
+  padding: 30px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--text3);
+}
+
+/* === RESULTS SCREEN === */
+.results-screen { padding: 40px 0; text-align: center; }
+.final-score-block {
+  display: inline-block;
+  padding: 40px 60px;
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  margin-bottom: 30px;
+  position: relative;
+  overflow: hidden;
+}
+.final-score-block::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(0,240,255,0.06), transparent 70%);
+}
+.fs-label {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 12px;
+}
+.fs-number {
+  font-family: var(--display);
+  font-size: 6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--cyan);
+  text-shadow: 0 0 40px rgba(0,240,255,0.3);
+}
+.fs-sub { font-size: 0.9rem; color: var(--text2); margin-top: 8px; }
+
+.round-recap {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  max-width: 500px;
+  margin: 0 auto 30px;
+}
+@media (max-width: 500px) { .round-recap { grid-template-columns: 1fr; } }
+.rr-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  text-align: center;
+}
+.rr-num { font-family: var(--mono); font-size: 0.62rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px; }
+.rr-score { font-family: var(--display); font-size: 1.8rem; font-weight: 800; color: var(--cyan); }
+.rr-grade { font-family: var(--mono); font-size: 0.72rem; color: var(--text2); margin-top: 3px; }
+
+/* Confetti */
+.confetti-wrap { position: fixed; inset: 0; pointer-events: none; z-index: 100; overflow: hidden; }
+.confetti-piece {
+  position: absolute;
+  top: -20px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  animation: confetti-fall linear forwards;
+}
+@keyframes confetti-fall {
+  to { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+}
+
+/* Responsive */
+@media (max-width: 500px) {
+  .game-topbar { padding: 14px 0 10px; }
+  .timer-display { font-size: 1.2rem; }
+  .big-score { font-size: 3rem; }
+  .fs-number { font-size: 4rem; }
+  .prompt-actions { flex-direction: column; align-items: stretch; }
+  .hint-output { margin-left: 0; max-width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<!-- BG ORBS -->
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<!-- CONFETTI -->
+<div class="confetti-wrap" id="confetti-wrap"></div>
+
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header class="site-header">
+    <div class="logo">
+      <span class="logo-icon">⚔️</span>
+      PROMPT<em>WARS</em>
+    </div>
+    <div class="header-right">
+      <div class="pill pill-live">● Live</div>
+      <div class="pill pill-round" id="header-round-pill">Round 1 / 3</div>
+      <div class="player-chip" id="player-chip" style="display:none">
+        <div class="player-dot"></div>
+        <span id="chip-name">—</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============================
+       SCREEN: LANDING
+  ============================= -->
+  <div class="screen active" id="screen-landing">
+    <div class="landing">
+      <div class="landing-eyebrow">Hackathon Challenge</div>
+      <h1>Fix the Bug.<br><span class="line2">Win the War.</span></h1>
+      <p>Write the sharpest AI prompt to repair a broken app. Three rounds. One leaderboard. May the best prompter win.</p>
+
+      <div class="name-block">
+        <label for="player-name-input">Your Name / Handle</label>
+        <input type="text" class="name-input" id="player-name-input" placeholder="e.g. saras_dev" maxlength="24" autocomplete="off">
+        <p style="font-size:0.72rem;color:var(--text3);margin-top:8px;">Your score will be saved to the global leaderboard.</p>
+      </div>
+
+      <div class="how-grid">
+        <div class="how-card">
+          <div class="how-num">01</div>
+          <h4>See the Bug</h4>
+          <p>A broken app is shown with its buggy source code. Study it carefully.</p>
+        </div>
+        <div class="how-card">
+          <div class="how-num">02</div>
+          <h4>Write Your Prompt</h4>
+          <p>In ≤150 words, write a prompt that would instruct an AI to fix the bugs.</p>
+        </div>
+        <div class="how-card">
+          <div class="how-num">03</div>
+          <h4>Get Judged by AI</h4>
+          <p>Claude scores your prompt on bugs addressed, clarity, and word efficiency.</p>
+        </div>
+        <div class="how-card">
+          <div class="how-num">04</div>
+          <h4>Climb the Board</h4>
+          <p>3 rounds, cumulative score. Top scores are saved to the global leaderboard.</p>
+        </div>
+      </div>
+
+      <button class="btn-xl" onclick="startGame()">
+        Start Challenge ⚡
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================
+       SCREEN: GAME
+  ============================= -->
+  <div class="screen" id="screen-game">
+
+    <!-- Top bar -->
+    <div class="game-topbar">
+      <div class="round-indicator" id="round-dots"></div>
+      <div class="timer-display" id="timer-display">3:00</div>
+      <div class="total-score-display">
+        <div class="val" id="running-total">0</div>
+        <div class="lbl">Total pts</div>
+      </div>
+    </div>
+
+    <!-- Challenge header -->
+    <div class="challenge-header">
+      <div>
+        <div class="challenge-title" id="ch-title">Challenge Title</div>
+        <div class="challenge-meta" id="ch-meta">Subtitle</div>
+      </div>
+      <div class="diff-badge" id="ch-diff">Easy</div>
+    </div>
+
+    <!-- Arena -->
+    <div class="arena">
+      <!-- Left: broken app -->
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="panel-hd-title" id="app-panel-title">Broken App Preview</span>
+          <span class="bug-pill" id="bug-count-pill">? bugs</span>
+        </div>
+        <div class="broken-app-area" id="broken-app-render"></div>
+      </div>
+
+      <!-- Right: buggy code -->
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="panel-hd-title">Buggy Source Code</span>
+          <div class="tab-nav">
+            <button class="tab-btn active" onclick="switchCodeTab('js', this)">JS</button>
+            <button class="tab-btn" onclick="switchCodeTab('html', this)">HTML</button>
+          </div>
+        </div>
+        <div class="tab-pane active" id="code-js-pane">
+          <pre class="code-area" id="code-js-content"></pre>
+        </div>
+        <div class="tab-pane" id="code-html-pane">
+          <pre class="code-area" id="code-html-content"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Prompt input -->
+    <div class="prompt-section">
+      <div class="panel-hd">
+        <span class="panel-hd-title">⚔ Your Prompt — Instruct an AI to fix the bugs</span>
+        <span style="font-family:var(--mono);font-size:0.65rem;color:var(--gold);">MAX 150 WORDS</span>
+      </div>
+      <div class="prompt-body">
+        <div class="prompt-meta">
+          <span class="prompt-hint-text">Be specific. Be concise. Every word counts.</span>
+          <span class="wc-display" id="wc">0 / 150 words</span>
+        </div>
+        <textarea class="prompt-ta" id="prompt-input" placeholder="e.g. Fix the JavaScript: convert price strings to numbers using parseFloat, add oninput listeners to qty inputs calling updateCart(), update individual price displays, add checkout validation..."></textarea>
+        <div class="prompt-actions">
+          <button class="btn-primary" id="submit-btn" onclick="submitPrompt()">⚡ Submit Prompt</button>
+          <button class="btn-ghost" onclick="clearPrompt()">Clear</button>
+          <button class="btn-ghost" onclick="showHint()">💡 Hint</button>
+          <span class="hint-output" id="hint-area"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div class="panel loading-bar" id="loading-bar">
+      <div class="spinner"></div>
+      <span>Claude is evaluating your prompt... analyzing bug coverage, word efficiency, clarity...</span>
+    </div>
+
+    <!-- Result -->
+    <div class="result-panel" id="result-panel">
+      <div class="panel-hd">
+        <span class="panel-hd-title">📊 Round Result</span>
+        <span id="result-grade-badge" style="font-family:var(--mono);font-size:0.72rem;"></span>
+      </div>
+      <div class="result-body">
+        <div class="score-row">
+          <div class="big-score" id="round-score-display">0<sub>/100</sub></div>
+          <div class="score-bd" id="score-breakdown"></div>
+        </div>
+        <div class="verdict-box">
+          <strong>AI Judge's Verdict</strong>
+          <span id="verdict-text">—</span>
+        </div>
+        <div class="result-actions">
+          <button class="btn-cyan" id="next-round-btn" onclick="nextRound()">Next Round →</button>
+          <button class="btn-ghost" onclick="retryRound()">↩ Retry This Round</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Session leaderboard -->
+    <div class="lb-section">
+      <div class="lb-tabs">
+        <button class="lb-tab active" onclick="switchLbTab('session', this)">This Session</button>
+        <button class="lb-tab" onclick="switchLbTab('global', this)">Global 🌍</button>
+      </div>
+      <div class="lb-tab-pane active" id="lb-session-pane">
+        <div id="lb-session-rows"><div class="lb-empty">Submit your first prompt to appear here.</div></div>
+      </div>
+      <div class="lb-tab-pane" id="lb-global-pane">
+        <div id="lb-global-rows"><div class="lb-empty">Loading global scores...</div></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============================
+       SCREEN: FINAL RESULTS
+  ============================= -->
+  <div class="screen" id="screen-results">
+    <div class="results-screen">
+      <div class="landing-eyebrow" style="justify-content:center;margin-bottom:28px;">
+        Challenge Complete
+      </div>
+
+      <div class="final-score-block">
+        <div class="fs-label">Your Total Score</div>
+        <div class="fs-number" id="final-score-num">0</div>
+        <div class="fs-sub" id="final-rank-text">—</div>
+      </div>
+
+      <div class="round-recap" id="round-recap"></div>
+
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:40px;">
+        <button class="btn-xl" onclick="playAgain()">Play Again 🔁</button>
+        <button class="btn-ghost" onclick="showScreen('screen-game'); switchLbTab('global', document.querySelector('.lb-tab'))">View Leaderboard</button>
+      </div>
+
+      <!-- Final leaderboard -->
+      <div class="lb-section" style="max-width:700px;margin:0 auto 40px;">
+        <div class="panel-hd">
+          <span class="panel-hd-title">🏆 Global Leaderboard</span>
+          <span style="font-family:var(--mono);font-size:0.65rem;color:var(--text3);">Top Prompt Engineers</span>
+        </div>
+        <div id="final-lb-rows"><div class="lb-empty">Loading...</div></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /wrap -->
+
+<script>
+// ============================================================
+// DATA: 3 CHALLENGES
+// ============================================================
+const CHALLENGES = [
+  {
+    id: 'cart',
+    title: 'The Broken Cart',
+    meta: 'ShopEase — e-commerce cart with 5 bugs',
+    difficulty: 'easy',
+    diffLabel: 'EASY',
+    diffClass: 'diff-easy',
+    appPanelTitle: '🛒 ShopEase Cart Preview',
+    bugCount: 5,
+    bugs: [
+      'Price values stored as strings, not numbers',
+      'qty input values never parsed to numbers',
+      'Individual price spans always show ₹0',
+      'updateCart() never called — no event listeners',
+      'Checkout button has no handler'
+    ],
+    hints: [
+      '💡 Hint: prices object has string values like "1299" — parseFloat is needed',
+      '💡 Hint: qty inputs need oninput event listeners calling updateCart()',
+      '💡 Hint: #price1, #price2, #price3 spans are never updated in updateCart()',
+      '💡 Hint: The checkout <a> tag needs an onclick handler with validation',
+      '💡 Hint: All qty values from .value are strings — parseInt them!'
+    ],
+    renderApp: () => `
+      <div style="font-family:var(--body)">
+        <p style="font-family:var(--mono);font-size:0.68rem;color:var(--text3);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.08em;">ShopEase — Cart</p>
+        <div class="cart-item"><span class="ci-name">Wireless Earbuds</span><input class="ci-qty" type="text" value="2" id="qty1"><span class="ci-price" id="price1">₹0</span></div>
+        <div class="cart-item"><span class="ci-name">Phone Case</span><input class="ci-qty" type="text" value="1" id="qty2"><span class="ci-price" id="price2">₹0</span></div>
+        <div class="cart-item"><span class="ci-name">USB-C Cable</span><input class="ci-qty" type="text" value="3" id="qty3"><span class="ci-price" id="price3">₹0</span></div>
+        <div class="cart-total-bar"><span class="ct-label">Total</span><span class="ct-val" id="cart-total">₹NaN</span></div>
+        <a class="checkout-link" onclick="return false">Checkout</a>
+        <div class="bug-tags">
+          <span class="bug-tag">prices = ₹0</span>
+          <span class="bug-tag">total = NaN</span>
+          <span class="bug-tag">qty ignored</span>
+          <span class="bug-tag">checkout dead</span>
+          <span class="bug-tag">no listeners</span>
+        </div>
+      </div>`,
+    jsCode: `<span class="cc">// cart.js — BROKEN — do not deploy</span>
+
+<span class="ck">const</span> prices = {
+  earbuds: <span class="cs">"1299"</span>,   <span class="cb">// BUG1: string not number</span>
+  phoneCase: <span class="cs">"299"</span>,
+  cable: <span class="cs">"149"</span>
+};
+
+<span class="ck">function</span> updateCart() {
+  <span class="ck">let</span> qty1 = document.getElementById(<span class="cs">'qty1'</span>).value;
+  <span class="ck">let</span> qty2 = document.getElementById(<span class="cs">'qty2'</span>).value;
+  <span class="ck">let</span> qty3 = document.getElementById(<span class="cs">'qty3'</span>).value;
+  <span class="cc">// BUG2: qty values are strings → NaN</span>
+  
+  <span class="ck">let</span> total = qty1 * prices.earbuds
+            + qty2 * prices.phoneCase
+            + qty3 * prices.cable;
+            
+  document.getElementById(<span class="cs">'cart-total'</span>)
+    .textContent = <span class="cs">'₹'</span> + total;
+    
+  <span class="cb">// BUG3: price spans never updated</span>
+  <span class="cb">// BUG4: no event listeners added</span>
+  <span class="cb">// BUG5: no checkout handler</span>
+}`,
+    htmlCode: `<span class="cc">&lt;!-- qty inputs: no oninput/onchange --&gt;</span>
+&lt;<span class="ck">input</span> class=<span class="cs">"ci-qty"</span> type=<span class="cs">"text"</span>
+  value=<span class="cs">"2"</span> id=<span class="cs">"qty1"</span><span class="cb">&gt; &lt;!-- no listener --&gt;</span>
+
+&lt;<span class="ck">input</span> class=<span class="cs">"ci-qty"</span> type=<span class="cs">"text"</span>
+  value=<span class="cs">"1"</span> id=<span class="cs">"qty2"</span>&gt;
+
+<span class="cc">&lt;!-- prices hardcoded ₹0 --&gt;</span>
+&lt;<span class="ck">span</span> id=<span class="cs">"price1"</span>&gt;<span class="cb">₹0</span>&lt;/<span class="ck">span</span>&gt;
+&lt;<span class="ck">span</span> id=<span class="cs">"price2"</span>&gt;<span class="cb">₹0</span>&lt;/<span class="ck">span</span>&gt;
+
+<span class="cc">&lt;!-- Checkout: no handler --&gt;</span>
+&lt;<span class="ck">a</span> href=<span class="cs">"#"</span>&gt;<span class="cb">Checkout</span>&lt;/<span class="ck">a</span>&gt;`,
+    buggyCodeText: `const prices = { earbuds: "1299", phoneCase: "299", cable: "149" };
+function updateCart() {
+  let qty1 = document.getElementById('qty1').value;
+  let qty2 = document.getElementById('qty2').value;
+  let qty3 = document.getElementById('qty3').value;
+  let total = qty1 * prices.earbuds + qty2 * prices.phoneCase + qty3 * prices.cable;
+  document.getElementById('cart-total').textContent = '₹' + total;
+  // price spans never updated, no event listeners, no checkout handler
+}`
+  },
+
+  {
+    id: 'login',
+    title: 'The Broken Login',
+    meta: 'UserPortal — login form with 5 authentication bugs',
+    difficulty: 'medium',
+    diffLabel: 'MEDIUM',
+    diffClass: 'diff-medium',
+    appPanelTitle: '🔐 UserPortal Login Preview',
+    bugCount: 5,
+    hints: [
+      '💡 Hint: validateEmail() always returns true — the regex is never actually tested',
+      '💡 Hint: The submit button type is "button" not "submit" — form never fires',
+      '💡 Hint: Password field shows typed characters — type should be "password"',
+      '💡 Hint: Error messages are set but .error-msg display is never changed to block',
+      '💡 Hint: localStorage.setItem saves undefined — user variable not defined in scope'
+    ],
+    renderApp: () => `
+      <div class="login-form">
+        <p style="font-family:var(--mono);font-size:0.68rem;color:var(--text3);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.08em;">UserPortal Login</p>
+        <div class="form-group"><label>Email</label><input class="form-input" type="email" id="demo-email" placeholder="you@example.com"></div>
+        <div class="form-group"><label>Password</label><input class="form-input" type="text" id="demo-pass" placeholder="Password visible! (bug)"></div>
+        <p class="form-error" id="demo-err">Email invalid</p>
+        <button class="form-submit" type="button">Login</button>
+        <div class="bug-tags" style="margin-top:10px">
+          <span class="bug-tag">password visible</span>
+          <span class="bug-tag">form never submits</span>
+          <span class="bug-tag">errors hidden</span>
+          <span class="bug-tag">bad regex</span>
+          <span class="bug-tag">undefined saved</span>
+        </div>
+      </div>`,
+    jsCode: `<span class="cc">// auth.js — BROKEN</span>
+
+<span class="ck">function</span> validateEmail(email) {
+  <span class="ck">const</span> re = <span class="cs">/^[^\\s@]+@[^\\s@]+$/</span>;
+  re.test(email); <span class="cb">// BUG1: result not returned!</span>
+  <span class="ck">return</span> <span class="ck">true</span>;
+}
+
+<span class="ck">function</span> handleLogin() {
+  <span class="ck">const</span> email = document.getElementById(<span class="cs">'email'</span>).value;
+  <span class="ck">const</span> pass  = document.getElementById(<span class="cs">'pass'</span>).value;
+  <span class="ck">const</span> errEl = document.getElementById(<span class="cs">'error-msg'</span>);
+  
+  <span class="ck">if</span> (!validateEmail(email)) {
+    errEl.textContent = <span class="cs">'Invalid email'</span>;
+    <span class="cb">// BUG2: errEl.style.display never set</span>
+    <span class="ck">return</span>;
+  }
+  <span class="ck">if</span> (pass.length < 6) {
+    errEl.textContent = <span class="cs">'Too short'</span>;
+    <span class="ck">return</span>;
+  }
+  <span class="cc">// BUG3: user undefined here</span>
+  localStorage.setItem(<span class="cs">'user'</span>, user);
+  window.location = <span class="cs">'/dashboard'</span>;
+}`,
+    htmlCode: `<span class="cc">&lt;!-- BUG4: type="text" exposes password --&gt;</span>
+&lt;<span class="ck">input</span> type=<span class="cs">"text"</span> id=<span class="cs">"pass"</span>
+  placeholder=<span class="cs">"Password"</span>&gt;
+
+<span class="cc">&lt;!-- BUG5: type="button" skips submit --&gt;</span>
+&lt;<span class="ck">button</span> type=<span class="cs">"button"</span>
+  onclick=<span class="cs">"handleLogin()"</span>&gt;
+  Login
+&lt;/<span class="ck">button</span>&gt;
+
+<span class="cc">&lt;!-- Error never shown --&gt;</span>
+&lt;<span class="ck">p</span> id=<span class="cs">"error-msg"</span>
+  style=<span class="cs">"display:none"</span>&gt;
+  <span class="cb">&lt;!-- BUG: stays hidden always --&gt;</span>
+&lt;/<span class="ck">p</span>&gt;`,
+    buggyCodeText: `function validateEmail(email) {
+  const re = /^[^\s@]+@[^\s@]+$/;
+  re.test(email); // result not returned
+  return true; // always returns true
+}
+function handleLogin() {
+  const email = document.getElementById('email').value;
+  const pass = document.getElementById('pass').value;
+  const errEl = document.getElementById('error-msg');
+  if (!validateEmail(email)) {
+    errEl.textContent = 'Invalid email';
+    // errEl.style.display never set to 'block'
+    return;
+  }
+  if (pass.length < 6) { errEl.textContent = 'Too short'; return; }
+  localStorage.setItem('user', user); // user is undefined
+  window.location = '/dashboard';
+}
+// HTML: password input type="text", button type="button"`
+  },
+
+  {
+    id: 'dashboard',
+    title: 'The Broken Dashboard',
+    meta: 'SalesMetrics — live data dashboard with 5 rendering bugs',
+    difficulty: 'hard',
+    diffLabel: 'HARD',
+    diffClass: 'diff-hard',
+    appPanelTitle: '📊 SalesMetrics Dashboard Preview',
+    bugCount: 5,
+    hints: [
+      '💡 Hint: fetchData() is async but called without await — data arrives after render',
+      '💡 Hint: growthPercent divides by 0 when prevRevenue is 0 — add a guard',
+      '💡 Hint: renderChart() passes ctx not ctx.getContext("2d") to Chart constructor',
+      '💡 Hint: The filter buttons compare === to numbers but data.month is a string',
+      '💡 Hint: exportCSV creates a Blob but never triggers a download click'
+    ],
+    renderApp: () => `
+      <div class="dash-widget">
+        <p style="font-family:var(--mono);font-size:0.68rem;color:var(--text3);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.08em;">SalesMetrics — Q4</p>
+        <div class="dash-row"><span>Total Revenue</span><span class="dash-val">₹0 (not loaded)</span></div>
+        <div class="dash-row"><span>Growth %</span><span class="dash-val">Infinity%</span></div>
+        <div class="dash-row"><span>Chart</span><span class="dash-val">ctx error</span></div>
+        <div class="dash-row"><span>Filter by month</span><span class="dash-val">never matches</span></div>
+        <div class="dash-row"><span>Export CSV</span><span class="dash-val">blob not downloaded</span></div>
+        <div class="bug-tags" style="margin-top:10px">
+          <span class="bug-tag">async/await missing</span>
+          <span class="bug-tag">divide by zero</span>
+          <span class="bug-tag">wrong ctx</span>
+          <span class="bug-tag">type mismatch filter</span>
+          <span class="bug-tag">export silent</span>
+        </div>
+      </div>`,
+    jsCode: `<span class="cc">// dashboard.js — BROKEN</span>
+
+<span class="ck">async function</span> loadDashboard() {
+  <span class="cb">// BUG1: missing await — data is Promise</span>
+  <span class="ck">const</span> data = fetchData(<span class="cs">'/api/sales'</span>);
+  renderMetrics(data);
+}
+
+<span class="ck">function</span> renderMetrics(data) {
+  <span class="ck">const</span> growth =
+    (data.revenue - data.prevRevenue)
+    <span class="cb">/ data.prevRevenue * 100; // BUG2: ÷0</span>
+    
+  <span class="ck">const</span> canvas = document.getElementById(<span class="cs">'chart'</span>);
+  <span class="cb">// BUG3: pass canvas not 2d context</span>
+  <span class="ck">new</span> Chart(canvas, { type: <span class="cs">'line'</span>, ... });
+}
+
+<span class="ck">function</span> filterByMonth(month) {
+  <span class="cb">// BUG4: data.month is string, month is int</span>
+  <span class="ck">return</span> sales.filter(d => d.month === month);
+}
+
+<span class="ck">function</span> exportCSV(data) {
+  <span class="ck">const</span> blob = <span class="ck">new</span> Blob([data], {type:<span class="cs">'text/csv'</span>});
+  <span class="ck">const</span> url = URL.createObjectURL(blob);
+  <span class="cb">// BUG5: link created but never clicked</span>
+  <span class="ck">const</span> a = document.createElement(<span class="cs">'a'</span>);
+  a.href = url; a.download = <span class="cs">'sales.csv'</span>;
+}`,
+    htmlCode: `<span class="cc">&lt;!-- Filter buttons pass int, data has string --&gt;</span>
+&lt;<span class="ck">button</span> onclick=<span class="cs">"filterByMonth(10)"</span>&gt;Oct&lt;/<span class="ck">button</span>&gt;
+&lt;<span class="ck">button</span> onclick=<span class="cs">"filterByMonth(11)"</span>&gt;Nov&lt;/<span class="ck">button</span>&gt;
+
+<span class="cc">&lt;!-- canvas passed raw to Chart.js --&gt;</span>
+&lt;<span class="ck">canvas</span> id=<span class="cs">"chart"</span>&gt;&lt;/<span class="ck">canvas</span>&gt;
+
+<span class="cc">&lt;!-- Export triggers exportCSV, but --&gt;</span>
+<span class="cc">&lt;!-- download link never gets .click() --&gt;</span>
+&lt;<span class="ck">button</span> onclick=<span class="cs">"exportCSV(salesData)"</span>&gt;
+  Export CSV
+&lt;/<span class="ck">button</span>&gt;`,
+    buggyCodeText: `async function loadDashboard() {
+  const data = fetchData('/api/sales'); // missing await
+  renderMetrics(data);
+}
+function renderMetrics(data) {
+  const growth = (data.revenue - data.prevRevenue) / data.prevRevenue * 100; // divide by 0
+  const canvas = document.getElementById('chart');
+  new Chart(canvas, { type: 'line' }); // needs canvas.getContext('2d')
+}
+function filterByMonth(month) {
+  return sales.filter(d => d.month === month); // string vs int
+}
+function exportCSV(data) {
+  const blob = new Blob([data], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'sales.csv';
+  // never calls a.click() or appends to DOM
+}`
+  }
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let playerName = 'Anonymous';
+let currentRound = 0;
+let roundScores = [null, null, null];
+let roundGrades = ['—', '—', '—'];
+let roundPrompts = ['', '', ''];
+let totalScore = 0;
+let timerInterval = null;
+let timeLeft = 180;
+let submitted = false;
+let globalEntries = [];
+let sessionEntries = [];
+
+// ============================================================
+// SCREEN MANAGER
+// ============================================================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => {
+    s.classList.remove('active');
+  });
+  document.getElementById(id).classList.add('active');
+}
+
+// ============================================================
+// START GAME
+// ============================================================
+function startGame() {
+  const nameVal = document.getElementById('player-name-input').value.trim();
+  playerName = nameVal || 'Anonymous';
+
+  document.getElementById('chip-name').textContent = playerName;
+  document.getElementById('player-chip').style.display = 'flex';
+
+  currentRound = 0;
+  roundScores = [null, null, null];
+  roundGrades = ['—', '—', '—'];
+  roundPrompts = ['', '', ''];
+  totalScore = 0;
+  sessionEntries = [];
+
+  loadRound(0);
+  showScreen('screen-game');
+  loadGlobalLeaderboard();
+}
+
+// ============================================================
+// LOAD ROUND
+// ============================================================
+function loadRound(idx) {
+  submitted = false;
+  const ch = CHALLENGES[idx];
+
+  // Header pill
+  document.getElementById('header-round-pill').textContent = `Round ${idx + 1} / 3`;
+
+  // Round dots
+  const dotsEl = document.getElementById('round-dots');
+  dotsEl.innerHTML = CHALLENGES.map((c, i) => {
+    let cls = 'round-dot';
+    if (i < idx) cls += ' done';
+    else if (i === idx) cls += ' active';
+    return `<div class="${cls}">${i < idx ? '✓' : i + 1}</div>`;
+  }).join('');
+
+  // Challenge header
+  document.getElementById('ch-title').textContent = ch.title;
+  document.getElementById('ch-meta').textContent = ch.meta;
+  const diffEl = document.getElementById('ch-diff');
+  diffEl.textContent = ch.diffLabel;
+  diffEl.className = 'diff-badge ' + ch.diffClass;
+
+  // App panel
+  document.getElementById('app-panel-title').textContent = ch.appPanelTitle;
+  document.getElementById('bug-count-pill').textContent = ch.bugCount + ' bugs';
+  document.getElementById('broken-app-render').innerHTML = ch.renderApp();
+
+  // Code tabs
+  document.getElementById('code-js-content').innerHTML = ch.jsCode;
+  document.getElementById('code-html-content').innerHTML = ch.htmlCode;
+  // Reset tabs
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    b.classList.toggle('active', i === 0);
+  });
+  document.getElementById('code-js-pane').classList.add('active');
+  document.getElementById('code-html-pane').classList.remove('active');
+
+  // Prompt area
+  document.getElementById('prompt-input').value = '';
+  document.getElementById('wc').textContent = '0 / 150 words';
+  document.getElementById('wc').className = 'wc-display';
+  document.getElementById('hint-area').textContent = '';
+  document.getElementById('submit-btn').disabled = false;
+
+  // Hide result
+  document.getElementById('result-panel').classList.remove('show');
+  document.getElementById('loading-bar').classList.remove('show');
+
+  // Timer
+  clearInterval(timerInterval);
+  timeLeft = 180;
+  updateTimerDisplay();
+  timerInterval = setInterval(tickTimer, 1000);
+
+  // Score
+  document.getElementById('running-total').textContent = totalScore;
+
+  // Next btn text
+  document.getElementById('next-round-btn').textContent = idx < 2 ? 'Next Round →' : 'See Final Score 🏆';
+}
+
+// ============================================================
+// TIMER
+// ============================================================
+function tickTimer() {
+  if (submitted) return;
+  timeLeft--;
+  updateTimerDisplay();
+  if (timeLeft <= 0) {
+    clearInterval(timerInterval);
+    autoSubmitTimeout();
+  }
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timeLeft / 60);
+  const s = timeLeft % 60;
+  const el = document.getElementById('timer-display');
+  el.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+  el.className = 'timer-display' + (timeLeft <= 30 ? ' urgent' : timeLeft <= 60 ? ' warn' : '');
+}
+
+function autoSubmitTimeout() {
+  const prompt = document.getElementById('prompt-input').value.trim();
+  if (prompt) {
+    submitPrompt();
+  } else {
+    // Give 0 and move to next
+    showResult({ score: 0, bugsAddressed: [], breakdown: [{ label: 'Time expired', pts: 0 }], verdict: 'Time ran out with no submission.', grade: 'D' }, '', 0);
+  }
+}
+
+// ============================================================
+// PROMPT SUBMIT
+// ============================================================
+document.getElementById('prompt-input').addEventListener('input', () => {
+  const words = document.getElementById('prompt-input').value.trim().split(/\s+/).filter(w => w).length;
+  const el = document.getElementById('wc');
+  el.textContent = `${words} / 150 words`;
+  el.className = 'wc-display' + (words > 150 ? ' over' : words > 120 ? ' warn' : '');
+});
+
+function clearPrompt() {
+  document.getElementById('prompt-input').value = '';
+  document.getElementById('wc').textContent = '0 / 150 words';
+  document.getElementById('wc').className = 'wc-display';
+  document.getElementById('hint-area').textContent = '';
+}
+
+function showHint() {
+  const ch = CHALLENGES[currentRound];
+  const hints = ch.hints;
+  document.getElementById('hint-area').textContent = hints[Math.floor(Math.random() * hints.length)];
+}
+
+async function submitPrompt() {
+  const prompt = document.getElementById('prompt-input').value.trim();
+  if (!prompt) { document.getElementById('hint-area').textContent = '⚠ Write your prompt first!'; return; }
+
+  const words = prompt.split(/\s+/).filter(w => w).length;
+  if (words > 150) { document.getElementById('hint-area').textContent = '⚠ Over 150 words! Trim it down.'; return; }
+
+  submitted = true;
+  clearInterval(timerInterval);
+
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+
+  document.getElementById('loading-bar').classList.add('show');
+  document.getElementById('result-panel').classList.remove('show');
+
+  const ch = CHALLENGES[currentRound];
+
+  const systemPrompt = `You are a strict AI judge for a "Prompt Wars" hackathon competition — Round ${currentRound + 1}: "${ch.title}" (${ch.diffLabel} difficulty).
+
+A contestant wrote a prompt to instruct an AI coding assistant to fix bugs in a broken JavaScript app.
+
+The buggy code has exactly ${ch.bugCount} bugs:
+${ch.bugs.map((b, i) => `${i + 1}. ${b}`).join('\n')}
+
+Evaluate the contestant's prompt. Return ONLY a JSON object, no markdown, no backticks, no explanation outside JSON:
+{
+  "bugsAddressed": [array of bug numbers 1-${ch.bugCount} that the prompt would fix],
+  "score": integer 0-100,
+  "wordEfficiencyBonus": integer 0-15,
+  "clarityBonus": integer 0-20,
+  "breakdown": [{"label": "string", "pts": integer}],
+  "verdict": "2-3 sentence honest critique of the prompt",
+  "grade": "S or A or B or C or D"
+}
+
+Scoring guide: 10 pts per bug correctly addressed. Word efficiency bonus if ≤80 words. Clarity bonus for precise, unambiguous instructions. Deduct for vague phrasing, irrelevant content, missing bugs.`;
+
+  const userMsg = `Contestant's prompt (${words} words): "${prompt}"
+
+Buggy code:
+${ch.buggyCodeText}
+
+Evaluate and return JSON only.`;
+
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: [{ role: "user", content: userMsg }]
+      })
+    });
+
+    const data = await response.json();
+    const raw = data.content.map(i => i.text || '').join('');
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const result = JSON.parse(clean);
+
+    document.getElementById('loading-bar').classList.remove('show');
+    showResult(result, prompt, words);
+
+  } catch (err) {
+    document.getElementById('loading-bar').classList.remove('show');
+    showResult({
+      score: 0,
+      bugsAddressed: [],
+      breakdown: [{ label: 'API error', pts: 0 }],
+      verdict: 'Could not connect to Claude API. Please ensure you are running this inside Claude.ai.',
+      grade: '?'
+    }, prompt, words);
+  }
+
+  btn.disabled = false;
+}
+
+// ============================================================
+// SHOW RESULT
+// ============================================================
+function showResult(result, prompt, words) {
+  const score = Math.max(0, Math.min(100, result.score || 0));
+  roundScores[currentRound] = score;
+  roundGrades[currentRound] = result.grade || 'C';
+  roundPrompts[currentRound] = prompt;
+  totalScore = roundScores.reduce((a, v) => a + (v || 0), 0);
+
+  document.getElementById('running-total').textContent = totalScore;
+
+  // Score display
+  document.getElementById('round-score-display').innerHTML = `${score}<sub>/100</sub>`;
+
+  const gradeColors = { S: '#ffb800', A: '#00e676', B: '#00f0ff', C: '#ff9800', D: '#ff1744', '?': '#9898b8' };
+  const grade = result.grade || 'C';
+  const gb = document.getElementById('result-grade-badge');
+  gb.textContent = `GRADE: ${grade}`;
+  gb.style.color = gradeColors[grade] || '#9898b8';
+
+  // Breakdown
+  const bdEl = document.getElementById('score-breakdown');
+  const items = result.breakdown || [
+    { label: `Bugs addressed (${(result.bugsAddressed || []).length}/${CHALLENGES[currentRound].bugCount})`, pts: (result.bugsAddressed || []).length * 10 },
+    { label: 'Word efficiency', pts: result.wordEfficiencyBonus || 0 },
+    { label: 'Clarity & precision', pts: result.clarityBonus || 0 }
+  ];
+  bdEl.innerHTML = items.map(item =>
+    `<div class="bd-row"><span>${item.label}</span><span class="bd-pts ${item.pts < 0 ? 'neg' : ''}">${item.pts >= 0 ? '+' : ''}${item.pts}</span></div>`
+  ).join('');
+
+  document.getElementById('verdict-text').textContent = result.verdict || '—';
+  document.getElementById('result-panel').classList.add('show');
+
+  // Session leaderboard
+  sessionEntries.push({
+    name: playerName,
+    round: currentRound + 1,
+    score,
+    grade,
+    prompt
+  });
+  sessionEntries.sort((a, b) => b.score - a.score);
+  renderSessionLb();
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function nextRound() {
+  if (currentRound < 2) {
+    currentRound++;
+    loadRound(currentRound);
+  } else {
+    finishGame();
+  }
+}
+
+function retryRound() {
+  roundScores[currentRound] = null;
+  roundGrades[currentRound] = '—';
+  totalScore = roundScores.reduce((a, v) => a + (v || 0), 0);
+  loadRound(currentRound);
+}
+
+async function finishGame() {
+  clearInterval(timerInterval);
+  showScreen('screen-results');
+
+  document.getElementById('final-score-num').textContent = totalScore;
+
+  // Grade message
+  let msg = '';
+  if (totalScore >= 250) msg = '🏆 Elite Prompt Engineer — Legendary performance!';
+  else if (totalScore >= 200) msg = '🥇 Expert level — Outstanding work!';
+  else if (totalScore >= 150) msg = '🥈 Strong performance — Keep sharpening!';
+  else if (totalScore >= 100) msg = '🥉 Decent run — Room to improve!';
+  else msg = '📚 Keep practicing — Every attempt teaches you something.';
+  document.getElementById('final-rank-text').textContent = msg;
+
+  // Round recap
+  document.getElementById('round-recap').innerHTML = CHALLENGES.map((ch, i) => `
+    <div class="rr-card">
+      <div class="rr-num">Round ${i + 1}</div>
+      <div class="rr-score">${roundScores[i] ?? 0}</div>
+      <div class="rr-grade">${roundGrades[i]} — ${ch.title}</div>
+    </div>
+  `).join('');
+
+  // Save to Supabase
+  await saveToGlobalLeaderboard();
+
+  // Load final leaderboard
+  const rows = await fetchGlobalScores();
+  renderGlobalLbIn('final-lb-rows', rows);
+
+  // Confetti if good score
+  if (totalScore >= 150) launchConfetti();
+}
+
+function playAgain() {
+  showScreen('screen-landing');
+}
+
+// ============================================================
+// CODE TAB
+// ============================================================
+function switchCodeTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById(`code-${tab}-pane`).classList.add('active');
+}
+
+function switchLbTab(tab, btn) {
+  document.querySelectorAll('.lb-tab').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.querySelectorAll('.lb-tab-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById(`lb-${tab}-pane`).classList.add('active');
+  if (tab === 'global') loadGlobalLeaderboard();
+}
+
+// ============================================================
+// LEADERBOARD RENDERING
+// ============================================================
+function renderSessionLb() {
+  const container = document.getElementById('lb-session-rows');
+  if (!sessionEntries.length) {
+    container.innerHTML = '<div class="lb-empty">No entries yet.</div>';
+    return;
+  }
+  const rankClass = (i) => i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : '';
+  const rankIcon = (i) => i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i+1}`;
+  container.innerHTML = sessionEntries.map((e, i) => `
+    <div class="lb-row">
+      <span class="lb-rank ${rankClass(i)}">${rankIcon(i)}</span>
+      <span class="lb-name">${escHtml(e.name)}</span>
+      <span class="lb-excerpt">${escHtml(e.prompt.substring(0, 55))}${e.prompt.length > 55 ? '…' : ''}</span>
+      <span class="lb-grade" style="color:${gradeColor(e.grade)}">${e.grade}</span>
+      <span class="lb-score">${e.score}</span>
+    </div>
+  `).join('');
+}
+
+function renderGlobalLbIn(containerId, rows) {
+  const container = document.getElementById(containerId);
+  if (!rows || !rows.length) {
+    container.innerHTML = '<div class="lb-empty">No global scores yet. Be the first!</div>';
+    return;
+  }
+  const rankClass = (i) => i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : '';
+  const rankIcon = (i) => i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i+1}`;
+  container.innerHTML = rows.map((e, i) => `
+    <div class="lb-row">
+      <span class="lb-rank ${rankClass(i)}">${rankIcon(i)}</span>
+      <span class="lb-name">${escHtml(e.player_name || 'Anonymous')}</span>
+      <span class="lb-excerpt">${escHtml((e.best_prompt || '').substring(0, 50))}${(e.best_prompt || '').length > 50 ? '…' : ''}</span>
+      <span class="lb-grade" style="color:${gradeColor(e.grade || 'C')}">${e.grade || '—'}</span>
+      <span class="lb-score">${e.total_score}</span>
+    </div>
+  `).join('');
+}
+
+function gradeColor(g) {
+  return { S: '#ffb800', A: '#00e676', B: '#00f0ff', C: '#ff9800', D: '#ff1744' }[g] || '#9898b8';
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// ============================================================
+// SUPABASE — GLOBAL LEADERBOARD
+// ============================================================
+async function saveToGlobalLeaderboard() {
+  const bestRoundIdx = roundScores.indexOf(Math.max(...roundScores));
+  const payload = {
+    player_name: playerName,
+    total_score: totalScore,
+    round_1: roundScores[0] ?? 0,
+    round_2: roundScores[1] ?? 0,
+    round_3: roundScores[2] ?? 0,
+    grade: roundGrades[bestRoundIdx] || 'C',
+    best_prompt: roundPrompts[bestRoundIdx] || '',
+    created_at: new Date().toISOString()
+  };
+
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 500,
+        system: "You are a Supabase database assistant. Use the Supabase MCP tool to insert a record into the 'prompt_wars_scores' table. If the table doesn't exist, create it first with columns: id (bigserial primary key), player_name (text), total_score (int), round_1 (int), round_2 (int), round_3 (int), grade (text), best_prompt (text), created_at (timestamptz). Then insert the provided record. Respond with just 'OK' on success.",
+        mcp_servers: [{ type: "url", url: "https://mcp.supabase.com/mcp", name: "supabase" }],
+        messages: [{ role: "user", content: `Insert this record into prompt_wars_scores table: ${JSON.stringify(payload)}. Create the table if it doesn't exist.` }]
+      })
+    });
+    // Silent save — don't block UI
+  } catch (e) {
+    console.log('Leaderboard save skipped:', e.message);
+  }
+}
+
+async function fetchGlobalScores() {
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        system: "You are a Supabase database assistant. Query the 'prompt_wars_scores' table. Return the top 10 rows ordered by total_score descending. Respond with ONLY a JSON array of objects with fields: player_name, total_score, round_1, round_2, round_3, grade, best_prompt. If table doesn't exist, return empty array []. No markdown, no backticks.",
+        mcp_servers: [{ type: "url", url: "https://mcp.supabase.com/mcp", name: "supabase" }],
+        messages: [{ role: "user", content: "Fetch top 10 scores from prompt_wars_scores ordered by total_score desc." }]
+      })
+    });
+    const data = await response.json();
+    const raw = data.content.filter(b => b.type === 'text').map(b => b.text).join('');
+    const clean = raw.replace(/```json|```/g, '').trim();
+    return JSON.parse(clean);
+  } catch (e) {
+    return [];
+  }
+}
+
+async function loadGlobalLeaderboard() {
+  document.getElementById('lb-global-rows').innerHTML = '<div class="lb-empty">Loading global scores...</div>';
+  const rows = await fetchGlobalScores();
+  renderGlobalLbIn('lb-global-rows', rows);
+}
+
+// ============================================================
+// CONFETTI
+// ============================================================
+function launchConfetti() {
+  const wrap = document.getElementById('confetti-wrap');
+  wrap.innerHTML = '';
+  const colors = ['#ff3d00', '#00f0ff', '#ffb800', '#00e676', '#b45dff', '#ff1744'];
+  for (let i = 0; i < 80; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.cssText = `
+      left: ${Math.random() * 100}%;
+      background: ${colors[Math.floor(Math.random() * colors.length)]};
+      width: ${4 + Math.random() * 8}px;
+      height: ${4 + Math.random() * 8}px;
+      animation-duration: ${2 + Math.random() * 3}s;
+      animation-delay: ${Math.random() * 2}s;
+      border-radius: ${Math.random() > 0.5 ? '50%' : '2px'};
+    `;
+    wrap.appendChild(el);
+  }
+  setTimeout(() => { wrap.innerHTML = ''; }, 6000);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+document.getElementById('player-name-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startGame();
+});
+</script>
+
+</body>
+</html>
